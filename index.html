@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ryan vs Smart Home</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #1a1a2e;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #fff;
+      overflow: hidden;
+    }
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 8px;
+      text-shadow: 2px 2px 0 #e94560;
+      letter-spacing: 1px;
+    }
+    .subtitle { color: #aaa; font-size: 0.85rem; margin-bottom: 12px; }
+    #gameContainer {
+      position: relative;
+      border: 4px solid #e94560;
+      border-radius: 12px;
+      box-shadow: 0 0 30px rgba(233, 69, 96, 0.4);
+      overflow: hidden;
+    }
+    canvas { display: block; background: #f5e6d3; }
+    #hud {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      padding: 8px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .hud-left, .hud-right { display: flex; flex-direction: column; gap: 4px; }
+    .hud-label { font-size: 0.7rem; color: #555; text-transform: uppercase; letter-spacing: 1px; }
+    .hud-value { font-size: 1.1rem; font-weight: bold; color: #333; }
+    #alertBarWrap {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 80%;
+      z-index: 10;
+      pointer-events: none;
+    }
+    #alertLabel {
+      text-align: center;
+      font-size: 0.75rem;
+      color: #555;
+      margin-bottom: 4px;
+      font-weight: bold;
+    }
+    #alertBarBg {
+      background: #ccc;
+      border-radius: 10px;
+      height: 18px;
+      border: 2px solid #888;
+      overflow: hidden;
+    }
+    #alertBar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #4caf50, #ffeb3b, #ff5722, #f44336);
+      border-radius: 8px;
+      transition: width 0.1s;
+    }
+    #messageBox {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(0,0,0,0.85);
+      color: #fff;
+      padding: 16px 24px;
+      border-radius: 12px;
+      font-size: 1rem;
+      text-align: center;
+      max-width: 80%;
+      z-index: 20;
+      display: none;
+      border: 2px solid #e94560;
+      animation: popIn 0.3s ease;
+    }
+    @keyframes popIn {
+      from { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+      to   { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(26, 26, 46, 0.92);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      text-align: center;
+      padding: 20px;
+    }
+    .overlay h2 {
+      font-size: 2.2rem;
+      color: #e94560;
+      margin-bottom: 12px;
+      text-shadow: 2px 2px 0 #000;
+    }
+    .overlay p { color: #ccc; margin-bottom: 8px; line-height: 1.6; max-width: 420px; }
+    .overlay .funny { color: #ffeb3b; font-style: italic; margin: 12px 0; }
+    .btn {
+      margin-top: 20px;
+      padding: 12px 36px;
+      font-size: 1.1rem;
+      background: #e94560;
+      color: #fff;
+      border: none;
+      border-radius: 30px;
+      cursor: pointer;
+      font-weight: bold;
+      transition: transform 0.15s, background 0.15s;
+    }
+    .btn:hover { transform: scale(1.05); background: #ff6b81; }
+    .author { margin-top: 16px; font-size: 0.75rem; color: #666; }
+    #wifeWarning {
+      position: absolute;
+      top: 60px;
+      right: 12px;
+      background: #fff;
+      color: #333;
+      border-radius: 16px;
+      padding: 12px 16px;
+      font-size: 0.85rem;
+      z-index: 25;
+      display: none;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+      border: 2px solid #e94560;
+      max-width: 200px;
+      animation: shake 0.5s ease;
+    }
+    #wifeWarning .app-name { font-weight: bold; color: #e94560; font-size: 0.7rem; }
+    #wifeWarning .msg { margin-top: 4px; }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+    .controls-hint { font-size: 0.8rem; color: #888; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <h1>🏠 Ryan vs Smart Home</h1>
+  <p class="subtitle">Sneak snacks. Avoid the IoT. Survive marriage.</p>
+
+  <div id="gameContainer">
+    <canvas id="canvas" width="800" height="600"></canvas>
+
+    <div id="hud">
+      <div class="hud-left">
+        <span class="hud-label">Score</span>
+        <span class="hud-value" id="scoreDisplay">0 / 5</span>
+      </div>
+      <div class="hud-right">
+        <span class="hud-label">Alert</span>
+        <span class="hud-value" id="alertDisplay">0%</span>
+      </div>
+    </div>
+
+    <div id="alertBarWrap">
+      <div id="alertLabel">🚨 SMART HOME ALERT LEVEL</div>
+      <div id="alertBarBg"><div id="alertBar"></div></div>
+    </div>
+
+    <div id="messageBox"></div>
+    <div id="wifeWarning">
+      <div class="app-name">📱 WifeApp™</div>
+      <div class="msg" id="wifeMsg">Ryan is acting suspicious again...</div>
+    </div>
+
+    <!-- Start Screen -->
+    <div class="overlay" id="startScreen">
+      <h2>🏠 Ryan vs Smart Home</h2>
+      <p>Ryan is hungry. The house is watching. Collect <strong>5 snacks</strong> before the smart home catches on!</p>
+      <p class="funny">"Honey, I just got a notification that you opened the fridge at 2 AM..."</p>
+      <p class="controls-hint">Move with <strong>Arrow Keys</strong> or <strong>WASD</strong></p>
+      <p style="font-size:0.8rem;color:#888;margin-top:8px;">⚠️ Stay away from IoT devices or alert level rises!</p>
+      <button class="btn" id="startBtn">Start Sneaking</button>
+      <p class="author">by Dave Tng</p>
+    </div>
+
+    <!-- Win Screen -->
+    <div class="overlay" id="winScreen" style="display:none;">
+      <h2>🎉 YOU WIN!</h2>
+      <p>Ryan collected all 5 snacks without getting busted!</p>
+      <p class="funny">"The smart fridge reported zero unauthorized snacking. Impossible."</p>
+      <p>Final Score: <strong id="winScore">5</strong></p>
+      <button class="btn" id="winBtn">Snack Again</button>
+      <p class="author">by Dave Tng</p>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div class="overlay" id="gameOverScreen" style="display:none;">
+      <h2>💀 GAME OVER</h2>
+      <p id="gameOverMsg">The smart home has alerted your wife!</p>
+      <p class="funny" id="gameOverFunny">"Why is the toilet sending me push notifications??"</p>
+      <p>Snacks collected: <strong id="finalScore">0</strong> / 5</p>
+      <button class="btn" id="restartBtn">Try Again</button>
+      <p class="author">by Dave Tng</p>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    // Game state
+    let gameState = 'start'; // start, playing, win, gameover
+    let score = 0;
+    let alertLevel = 0;
+    let keys = {};
+    let lastTime = 0;
+    let messageTimer = 0;
+    let currentMessage = '';
+    let speakerTriggered = false;
+    let wifeTriggered = false;
+    let snackSpawnTimer = 0;
+
+    const WIN_SCORE = 5;
+    const ALERT_RATE = 18; // per second near device
+    const ALERT_DECAY = 4;  // per second away from devices
+    const PROXIMITY = 70;
+
+    const funnyMessages = [
+      "The smart mirror says you look guilty.",
+      "Alexa is judging you silently.",
+      "The Roomba is taking notes.",
+      "Your WiFi router just sighed.",
+      "The smart doorbell saw everything.",
+      "Nest thermostat: 'Suspicious activity detected.'",
+      "The smart plug tattled on you.",
+      "Google Home is whispering to Siri.",
+    ];
+
+    const gameOverFunny = [
+      "Why is the toilet sending me push notifications??",
+      "The smart home called the HOA.",
+      "Alexa played 'Caught in the Act' on every speaker.",
+      "Your wife got 47 notifications in 3 seconds.",
+      "The smart fridge locked itself. Forever.",
+      "Ring doorbell footage went viral in the group chat.",
+    ];
+
+    // Ryan
+    const ryan = {
+      x: 400, y: 300,
+      radius: 18,
+      speed: 180,
+      vx: 0, vy: 0,
+      facing: 'down'
+    };
+
+    // House layout - rooms as colored zones
+    const rooms = [
+      { name: 'Living Room', x: 50, y: 50, w: 350, h: 250, color: '#ffe0b2' },
+      { name: 'Kitchen', x: 420, y: 50, w: 330, h: 200, color: '#fff9c4' },
+      { name: 'Bedroom', x: 50, y: 320, w: 250, h: 230, color: '#e1bee7' },
+      { name: 'Bathroom', x: 320, y: 320, w: 180, h: 230, color: '#b3e5fc' },
+      { name: 'Hallway', x: 520, y: 270, w: 230, h: 280, color: '#d7ccc8' },
+    ];
+
+    // IoT devices
+    let iotDevices = [
+      { type: 'toilet', emoji: '🚽', label: 'Smart Toilet', x: 380, y: 420, color: '#4fc3f7' },
+      { type: 'camera', emoji: '📷', label: 'Smart Camera', x: 200, y: 120, color: '#ef5350' },
+      { type: 'speaker', emoji: '🔊', label: 'Smart Speaker', x: 600, y: 150, color: '#66bb6a' },
+      { type: 'door', emoji: '🚪', label: 'Door Sensor', x: 680, y: 480, color: '#ffa726' },
+    ];
+
+    // Snacks
+    let snacks = [];
+    const snackEmojis = ['🍕', '🍿', '🍪', '🍩', '🧁', '🍫', '🥨'];
+
+    function spawnSnack() {
+      const margin = 60;
+      snacks.push({
+        x: margin + Math.random() * (canvas.width - margin * 2),
+        y: margin + Math.random() * (canvas.height - margin * 2),
+        emoji: snackEmojis[Math.floor(Math.random() * snackEmojis.length)],
+        radius: 16,
+        bob: Math.random() * Math.PI * 2
+      });
+    }
+
+    function initSnacks() {
+      snacks = [];
+      for (let i = 0; i < 3; i++) spawnSnack();
+    }
+
+    function resetGame() {
+      score = 0;
+      alertLevel = 0;
+      speakerTriggered = false;
+      wifeTriggered = false;
+      ryan.x = 400;
+      ryan.y = 300;
+      messageTimer = 0;
+      currentMessage = '';
+      document.getElementById('messageBox').style.display = 'none';
+      document.getElementById('wifeWarning').style.display = 'none';
+      initSnacks();
+      updateHUD();
+    }
+
+    function updateHUD() {
+      document.getElementById('scoreDisplay').textContent = score + ' / ' + WIN_SCORE;
+      document.getElementById('alertDisplay').textContent = Math.floor(alertLevel) + '%';
+      document.getElementById('alertBar').style.width = alertLevel + '%';
+    }
+
+    function showMessage(text, duration = 2.5) {
+      currentMessage = text;
+      messageTimer = duration;
+      const box = document.getElementById('messageBox');
+      box.textContent = text;
+      box.style.display = 'block';
+    }
+
+    function hideMessage() {
+      document.getElementById('messageBox').style.display = 'none';
+      currentMessage = '';
+    }
+
+    function nearDevice() {
+      for (const d of iotDevices) {
+        const dx = ryan.x - d.x;
+        const dy = ryan.y - d.y;
+        if (Math.sqrt(dx * dx + dy * dy) < PROXIMITY) return d;
+      }
+      return null;
+    }
+
+    function dist(x1, y1, x2, y2) {
+      return Math.sqrt((x1-x2)**2 + (y1-y2)**2);
+    }
+
+    // Drawing functions
+    function drawHouse() {
+      // Floor
+      ctx.fillStyle = '#f5e6d3';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Rooms
+      for (const room of rooms) {
+        ctx.fillStyle = room.color;
+        ctx.fillRect(room.x, room.y, room.w, room.h);
+        ctx.strokeStyle = '#bbb';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(room.x, room.y, room.w, room.h);
+        ctx.fillStyle = '#888';
+        ctx.font = '11px Segoe UI';
+        ctx.textAlign = 'center';
+        ctx.fillText(room.name, room.x + room.w / 2, room.y + 16);
+      }
+
+      // Walls / grid lines
+      ctx.strokeStyle = '#c8b89a';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(400, 50); ctx.lineTo(400, 300);
+      ctx.moveTo(50, 300); ctx.lineTo(750, 300);
+      ctx.moveTo(300, 320); ctx.lineTo(300, 550);
+      ctx.moveTo(500, 270); ctx.lineTo(500, 550);
+      ctx.stroke();
+    }
+
+    function drawIoTDevice(d) {
+      const pulse = Math.sin(Date.now() / 500) * 3;
+      const nearRyan = dist(ryan.x, ryan.y, d.x, d.y) < PROXIMITY;
+
+      // Danger zone
+      if (nearRyan) {
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, PROXIMITY, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(244, 67, 54, 0.12)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(244, 67, 54, 0.4)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Device body
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, 22 + pulse * 0.3, 0, Math.PI * 2);
+      ctx.fillStyle = d.color;
+      ctx.fill();
+      ctx.strokeStyle = '#333';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Emoji
+      ctx.font = '22px serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(d.emoji, d.x, d.y);
+
+      // Label
+      ctx.fillStyle = '#333';
+      ctx.font = 'bold 10px Segoe UI';
+      ctx.fillText(d.label, d.x, d.y + 32);
+
+      // Scanning indicator for camera
+      if (d.type === 'camera') {
+        ctx.strokeStyle = nearRyan ? '#f44336' : '#4caf50';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, 28, -Math.PI/4, Math.PI/4);
+        ctx.stroke();
+      }
+    }
+
+    function drawSnack(s) {
+      s.bob += 0.05;
+      const offset = Math.sin(s.bob) * 3;
+      ctx.font = '28px serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(s.emoji, s.x, s.y + offset);
+
+      // Sparkle
+      ctx.fillStyle = '#ffeb3b';
+      ctx.font = '10px serif';
+      ctx.fillText('✨', s.x + 14, s.y - 14 + offset);
+    }
+
+    function drawRyan() {
+      const { x, y, radius, facing } = ryan;
+
+      // Shadow
+      ctx.beginPath();
+      ctx.ellipse(x, y + radius + 2, radius * 0.8, 6, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.2)';
+      ctx.fill();
+
+      // Body
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = '#5c6bc0';
+      ctx.fill();
+      ctx.strokeStyle = '#333';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Face direction
+      ctx.fillStyle = '#fff';
+      const eyeOffset = { up: [0,-6], down: [0,6], left: [-6,0], right: [6,0] };
+      const dir = eyeOffset[facing] || [0, 6];
+      ctx.beginPath();
+      ctx.arc(x - 5 + dir[0]*0.3, y - 3 + dir[1]*0.3, 3, 0, Math.PI*2);
+      ctx.arc(x + 5 + dir[0]*0.3, y - 3 + dir[1]*0.3, 3, 0, Math.PI*2);
+      ctx.fill();
+      ctx.fillStyle = '#333';
+      ctx.beginPath();
+      ctx.arc(x - 5 + dir[0]*0.5, y - 3 + dir[1]*0.5, 1.5, 0, Math.PI*2);
+      ctx.arc(x + 5 + dir[0]*0.5, y - 3 + dir[1]*0.5, 1.5, 0, Math.PI*2);
+      ctx.fill();
+
+      // Sneaky eyebrows
+      ctx.strokeStyle = '#333';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x - 10, y - 8); ctx.lineTo(x - 2, y - 10);
+      ctx.moveTo(x + 2, y - 10); ctx.lineTo(x + 10, y - 8);
+      ctx.stroke();
+
+      // Label
+      ctx.fillStyle = '#333';
+      ctx.font = 'bold 11px Segoe UI';
+      ctx.textAlign = 'center';
+      ctx.fillText('Ryan', x, y + radius + 14);
+    }
+
+    function drawProximityWarning(device) {
+      if (!device) return;
+      ctx.fillStyle = 'rgba(244,67,54,0.85)';
+      ctx.font = 'bold 13px Segoe UI';
+      ctx.textAlign = 'center';
+      ctx.fillText('⚠️ ' + device.label + ' DETECTING!', ryan.x, ryan.y - 35);
+    }
+
+    // Game logic
+    function update(dt) {
+      if (gameState !== 'playing') return;
+
+      // Movement
+      ryan.vx = 0;
+      ryan.vy = 0;
+      if (keys['ArrowUp'] || keys['w'] || keys['W']) { ryan.vy = -ryan.speed; ryan.facing = 'up'; }
+      if (keys['ArrowDown'] || keys['s'] || keys['S']) { ryan.vy = ryan.speed; ryan.facing = 'down'; }
+      if (keys['ArrowLeft'] || keys['a'] || keys['A']) { ryan.vx = -ryan.speed; ryan.facing = 'left'; }
+      if (keys['ArrowRight'] || keys['d'] || keys['D']) { ryan.vx = ryan.speed; ryan.facing = 'right'; }
+
+      // Normalize diagonal
+      if (ryan.vx && ryan.vy) {
+        ryan.vx *= 0.707;
+        ryan.vy *= 0.707;
+      }
+
+      ryan.x += ryan.vx * dt;
+      ryan.y += ryan.vy * dt;
+
+      // Boundaries
+      ryan.x = Math.max(ryan.radius, Math.min(canvas.width - ryan.radius, ryan.x));
+      ryan.y = Math.max(ryan.radius, Math.min(canvas.height - ryan.radius, ryan.y));
+
+      // Alert system
+      const device = nearDevice();
+      if (device) {
+        alertLevel += ALERT_RATE * dt;
+        if (Math.random() < 0.003) {
+          showMessage(funnyMessages[Math.floor(Math.random() * funnyMessages.length)], 2);
+        }
+      } else {
+        alertLevel = Math.max(0, alertLevel - ALERT_DECAY * dt);
+      }
+
+      alertLevel = Math.min(100, alertLevel);
+
+      // Alert milestones
+      if (alertLevel >= 50 && !speakerTriggered) {
+        speakerTriggered = true;
+        showMessage('🔊 Smart Speaker: "Ryan, what are you doing?"', 3);
+      }
+      if (alertLevel >= 80 && !wifeTriggered) {
+        wifeTriggered = true;
+        document.getElementById('wifeWarning').style.display = 'block';
+        document.getElementById('wifeMsg').textContent =
+          'Ryan is near the ' + (device ? device.label : 'smart home') + '! 😤';
+        showMessage('📱 WifeApp: "Are you eating snacks again?!"', 3);
+      }
+      if (alertLevel < 80 && wifeTriggered) {
+        // keep wife warning visible once triggered
+      }
+
+      // Collect snacks
+      snacks = snacks.filter(s => {
+        if (dist(ryan.x, ryan.y, s.x, s.y) < ryan.radius + s.radius) {
+          score++;
+          showMessage(['Nom nom! 🍪', 'Sneaky snack! 😋', 'Ryan strikes again! 🎉', 'The fridge didn\'t see that! 👀'][Math.floor(Math.random()*4)], 1.5);
+          updateHUD();
+          if (score >= WIN_SCORE) {
+            gameState = 'win';
+            document.getElementById('winScore').textContent = score;
+            document.getElementById('winScreen').style.display = 'flex';
+          }
+          return false;
+        }
+        return true;
+      });
+
+      // Spawn more snacks if needed
+      snackSpawnTimer += dt;
+      if (snacks.length < 2 && snackSpawnTimer > 1.5) {
+        spawnSnack();
+        snackSpawnTimer = 0;
+      }
+
+      // Game over
+      if (alertLevel >= 100) {
+        gameState = 'gameover';
+        document.getElementById('finalScore').textContent = score;
+        document.getElementById('gameOverFunny').textContent =
+          gameOverFunny[Math.floor(Math.random() * gameOverFunny.length)];
+        document.getElementById('gameOverScreen').style.display = 'flex';
+      }
+
+      // Message timer
+      if (messageTimer > 0) {
+        messageTimer -= dt;
+        if (messageTimer <= 0) hideMessage();
+      }
+
+      updateHUD();
+    }
+
+    function render() {
+      drawHouse();
+      snacks.forEach(drawSnack);
+      iotDevices.forEach(drawIoTDevice);
+      drawRyan();
+      if (gameState === 'playing') drawProximityWarning(nearDevice());
+    }
+
+    function gameLoop(timestamp) {
+      const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+      lastTime = timestamp;
+      update(dt);
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // Input
+    window.addEventListener('keydown', e => {
+      keys[e.key] = true;
+      if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
+    });
+    window.addEventListener('keyup', e => { keys[e.key] = false; });
+
+    // Buttons
+    document.getElementById('startBtn').addEventListener('click', () => {
+      document.getElementById('startScreen').style.display = 'none';
+      resetGame();
+      gameState = 'playing';
+    });
+    document.getElementById('restartBtn').addEventListener('click', () => {
+      document.getElementById('gameOverScreen').style.display = 'none';
+      resetGame();
+      gameState = 'playing';
+    });
+    document.getElementById('winBtn').addEventListener('click', () => {
+      document.getElementById('winScreen').style.display = 'none';
+      resetGame();
+      gameState = 'playing';
+    });
+
+    // Start loop
+    initSnacks();
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>
